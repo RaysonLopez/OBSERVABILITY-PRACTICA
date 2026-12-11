@@ -1,0 +1,24 @@
+# Contact Point de Telegram (Fase 3) — REFERENCIA, no se carga tal cual.
+#
+# En Grafana 12 el provisioning por archivo convierte un chat_id numérico
+# (p. ej. 123456789 o -1001234567890) a número JSON y la validación del
+# receptor Telegram lo rechaza, deteniendo Grafana. Por eso el contact point
+# se crea vía API con scripts/setup_grafana_alerting.py (ahí el chat_id viaja
+# como string JSON). Este archivo se conserva como referencia del contenido
+# equivalente; la extensión .example hace que Grafana lo ignore.
+# Las reglas, la plantilla del mensaje y el dashboard SÍ van por archivo.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Telegram-SRE-Ops
+    receivers:
+      - uid: telegram-sre-uid
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: "$TELEGRAM_BOT_TOKEN"
+          chatid: "$TELEGRAM_CHAT_ID"
+          disablewebpagepreview: "true"
+          message: '{{ template "fintech.telegram" . }}'
+        disableProvisioning: false

@@ -1,0 +1,21 @@
+# Plantilla personalizada del mensaje de Telegram.
+# Incluye: estado (FIRING/RESOLVED), nombre del incidente, severidad,
+# servicio afectado, resumen y valor métrico alcanzado.
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: fintech.telegram
+    template: |
+      {{ define "fintech.telegram" }}
+      {{ range .Alerts }}
+      {{ if eq .Status "firing" }}🚨 *ALERTA FIRING*{{ else }}✅ *RESOLVED*{{ end }}
+      *Incidente:* {{ .Labels.alertname }}
+      *Severidad:* {{ .Labels.severity }}
+      *Servicio afectado:* {{ .Labels.service_alert }}
+      *Resumen:* {{ .Annotations.summary }}
+      *Iniciada:* {{ .StartsAt }}
+      {{ range $key, $value := .Values }}*Valor {{ $key }}:* {{ $value }}
+      {{ end }}
+      {{ end }}
+      {{ end }}

@@ -1,0 +1,12 @@
+# Secretos y estado local — NUNCA versionar
+.env
+keys/
+.venv/
+__pycache__/
+*.pyc
+
+# Artefactos
+*.log
+dist/
+build/
+.DS_Store

@@ -1,0 +1,16 @@
+# Notification Policy: TODO lo crítico se enruta al grupo de Telegram (SRE).
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    # La política referencia al contact point por NOMBRE.
+    receiver: Telegram-SRE-Ops
+    group_by:
+      - alertname
+      - severity
+      - service_alert
+    # Espera breve para agrupar; en producción súbelo a 30s–5m.
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 1h
+    routes: []

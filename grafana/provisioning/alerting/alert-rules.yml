@@ -1,0 +1,277 @@
+# Reglas de alerta (Fase 3) — evaluadas cada 30s en este stack académico
+# (en producción: 60s). Cada regla: A = consulta Prometheus, B = reduce(last),
+# C = threshold. Los umbrales cumplen el enunciado:
+#   - Alerta 1: > 5 errores HTTP 500 en 1 minuto (incidente operativo)
+#   - Alerta 2: > 10 respuestas 401/403 en 1 minuto (incidente de seguridad)
+#   - Alerta 3 (extra): latencia p95 > 2 s
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: fintech-incidents
+    folder: Fintech
+    interval: 30s
+    rules:
+      # ── Alerta 1 · Incidente operativo (disponibilidad) ──────────────────
+      - uid: fintech-500-errors
+        title: "Fintech · Errores HTTP 500 (API)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus-uid
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus-uid
+              editorMode: code
+              expr: 'sum(increase(http_requests_total{service="api-service",status="500"}[1m]))'
+              hide: false
+              instant: true
+              intervalMs: 1000
+              legendFormat: errores_500_1m
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        dashboardUid: fintech-overview
+        panelId: 3
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        annotations:
+          summary: "La API de transacciones superó 5 errores HTTP 500 en 1 minuto (incidente operativo)."
+          description: "Revisa los logs de api-service y el panel 'Errores internos (500)'. El valor alcanzado viaja en el mensaje de Telegram (Valor B)."
+          __dashboardUid__: fintech-overview
+          __panelId__: "3"
+        labels:
+          severity: critical
+          service_alert: api-service
+        isPaused: false
+
+      # ── Alerta 2 · Incidente de seguridad (identidad / fuerza bruta) ─────
+      - uid: fintech-auth-bruteforce
+        title: "Fintech · Ataque de fuerza bruta (401/403)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus-uid
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus-uid
+              editorMode: code
+              expr: 'sum(increase(http_requests_total{status=~"401|403"}[1m]))'
+              hide: false
+              instant: true
+              intervalMs: 1000
+              legendFormat: errores_auth_1m
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 10
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        dashboardUid: fintech-overview
+        panelId: 2
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        annotations:
+          summary: "Más de 10 respuestas 401/403 en 1 minuto: posible fuerza bruta o tokens manipulados (incidente de seguridad)."
+          description: "Revisa auth_login_attempts_total en el panel 'Intentos de login' y los logs de auth-service/api-service."
+          __dashboardUid__: fintech-overview
+          __panelId__: "2"
+        labels:
+          severity: critical
+          service_alert: auth-service + api-service
+        isPaused: false
+
+      # ── Alerta 3 (extra) · Latencia p95 ───────────────────────────────────
+      - uid: fintech-latency-p95
+        title: "Fintech · Latencia p95 > 2 s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus-uid
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus-uid
+              editorMode: code
+              expr: 'histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=~"auth-service|api-service"}[2m])))'
+              hide: false
+              instant: true
+              intervalMs: 1000
+              legendFormat: latencia_p95
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 2
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        dashboardUid: fintech-overview
+        panelId: 4
+        noDataState: OK
+        execErrState: OK
+        for: 1m
+        annotations:
+          summary: "La latencia p95 superó 2 segundos durante 1 minuto."
+          description: "Revisa el panel 'Latencia p95' y la saturación de la instancia EC2."
+          __dashboardUid__: fintech-overview
+          __panelId__: "4"
+        labels:
+          severity: warning
+          service_alert: auth-service + api-service
+        isPaused: false

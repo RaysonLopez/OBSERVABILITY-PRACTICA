@@ -1,0 +1,104 @@
+# Sistema distribuido fintech: identidad JWT + API protegida + observabilidad.
+#
+# Uso local / en EC2:
+#   docker compose up -d --build                                # auth + api
+#   docker compose --profile observability up -d --build        # + Prometheus + Grafana
+#
+# Los secretos se leen de .env (copia .env.example -> .env). Nunca subas .env a Git.
+
+services:
+  auth-service:
+    build: ./auth-service
+    image: fintech-auth-service:local
+    container_name: fintech-auth-service
+    restart: unless-stopped
+    environment:
+      SERVICE_NAME: auth-service
+      PORT: "8001"
+      JWT_ISSUER: ${JWT_ISSUER:-fintech-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-fintech-api}
+      JWT_KID: ${JWT_KID:-fintech-auth-key-1}
+      TOKEN_TTL_MINUTES: ${TOKEN_TTL_MINUTES:-60}
+      JWT_PRIVATE_KEY_PATH: keys/private.pem
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      CLIENTE_PASSWORD: ${CLIENTE_PASSWORD:-cliente123}
+    volumes:
+      # La llave privada RSA se genera en el primer arranque y persiste aquí.
+      # Solo auth-service la escribe; api-service la recibe en solo lectura.
+      - ./keys:/app/keys
+    ports:
+      - "${AUTH_PORT:-8001}:8001"
+    networks:
+      - fintech-net
+
+  api-service:
+    build: ./api-service
+    image: fintech-api-service:local
+    container_name: fintech-api-service
+    restart: unless-stopped
+    environment:
+      SERVICE_NAME: api-service
+      PORT: "8002"
+      JWT_ISSUER: ${JWT_ISSUER:-fintech-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-fintech-api}
+      AUTH_JWKS_URL: http://auth-service:8001/.well-known/jwks.json
+    volumes:
+      - ./keys:/app/keys:ro
+    ports:
+      - "${API_PORT:-8002}:8002"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+    networks:
+      - fintech-net
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: fintech-prometheus
+    restart: unless-stopped
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - auth-service
+      - api-service
+    networks:
+      - fintech-net
+
+  grafana:
+    image: grafana/grafana:12.0.1
+    container_name: fintech-grafana
+    restart: unless-stopped
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Telegram: el Contact Point se crea con scripts/setup_grafana_alerting.py
+      # (API de Grafana), que lee TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID del
+      # entorno o del archivo .env. Ver docs/grafana-telegram.md.
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - fintech-net
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  fintech-net:
+    driver: bridge
