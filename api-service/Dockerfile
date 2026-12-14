@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY app.py .
+COPY app.py payment_validation.py .
 
 EXPOSE 8002
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \

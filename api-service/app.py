@@ -18,7 +18,7 @@ Endpoints (todos exigen Authorization: Bearer <token>, excepto /health):
 import os
 import time
 from functools import wraps
-from decimal import Decimal, InvalidOperation
+from payment_validation import parse_payment
 
 import jwt
 from flask import Flask, g, jsonify, request
@@ -148,13 +148,12 @@ def list_payments():
 @require_auth()
 def create_payment():
     global _next_id
-    body = request.get_json(silent=True) or {}
-    concepto = (body.get("concepto") or "").strip()
+    body = request.get_json(silent=True)
     try:
-        monto = Decimal(str(body.get("monto")))
-    except (InvalidOperation, TypeError):
-        return jsonify(error="monto_invalido"), 400
-    if not concepto or monto <= 0:
+        concepto, monto = parse_payment(body)
+    except ValueError as exc:
+        if str(exc) == "monto_invalido":
+            return jsonify(error="monto_invalido"), 400
         return jsonify(
             error="datos_invalidos",
             detail="'concepto' no puede estar vacío y 'monto' debe ser > 0",
@@ -162,7 +161,7 @@ def create_payment():
     payment = {
         "id": _next_id,
         "concepto": concepto,
-        "monto": float(monto),
+        "monto": monto,
         "moneda": body.get("moneda", "USD"),
         "estado": "pendiente",
         "owner": g.claims.get("username"),
