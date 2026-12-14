@@ -78,7 +78,7 @@ def main():
 
     if not args.bot_token or not args.chat_id:
         print("✗ Faltan TELEGRAM_BOT_TOKEN y/o TELEGRAM_CHAT_ID.")
-        print("  Crea el bot con @BotFather (docs/grafana-telegram.md) y define las variables:")
+        print("  Crea el bot con @BotFather y define las variables en .env:")
         print('  $env:TELEGRAM_BOT_TOKEN = "123456:AA..."; $env:TELEGRAM_CHAT_ID = "-100..."')
         return 2
 

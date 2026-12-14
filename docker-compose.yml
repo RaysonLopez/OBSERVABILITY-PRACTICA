@@ -81,7 +81,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       # Telegram: el Contact Point se crea con scripts/setup_grafana_alerting.py
       # (API de Grafana), que lee TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID del
-      # entorno o del archivo .env. Ver docs/grafana-telegram.md.
+      # entorno o del archivo .env.
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
