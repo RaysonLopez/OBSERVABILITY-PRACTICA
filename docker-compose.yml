@@ -24,7 +24,7 @@ services:
       CLIENTE_PASSWORD: ${CLIENTE_PASSWORD:-cliente123}
     volumes:
       # La llave privada RSA se genera en el primer arranque y persiste aquí.
-      # Solo auth-service la escribe; api-service la recibe en solo lectura.
+      # Solo auth-service necesita la llave privada. La API usa JWKS.
       - ./keys:/app/keys
     ports:
       - "${AUTH_PORT:-8001}:8001"
@@ -42,8 +42,6 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-fintech-auth}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-fintech-api}
       AUTH_JWKS_URL: http://auth-service:8001/.well-known/jwks.json
-    volumes:
-      - ./keys:/app/keys:ro
     ports:
       - "${API_PORT:-8002}:8002"
     depends_on:
